@@ -600,10 +600,6 @@ h2 {
   filter: drop-shadow(0 4px 0 rgb(61 43 31 / 0.15));
 }
 
-.tio-card__art--special .tio-art svg {
-  filter: drop-shadow(0 0 10px rgb(255 183 3 / 0.95));
-}
-
 .tio-card__art .tio-art {
   width: 100%;
   animation: bob 2.4s ease-in-out infinite;

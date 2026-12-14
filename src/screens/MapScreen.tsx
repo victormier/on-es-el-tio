@@ -4,7 +4,7 @@ import { Toast, useCelebration } from '../components/Celebration';
 import { LocationBanner } from '../components/LocationBanner';
 import { TioCard } from '../components/TioCard';
 import { TopBar } from '../components/TopBar';
-import { BARCELONA, nearestBy, type LatLng } from '../domain/geo';
+import { BARCELONA, type LatLng } from '../domain/geo';
 import { tioStore, useTioStore } from '../domain/storage';
 import type { TioRef } from '../domain/tio';
 import { useGeolocation } from '../hooks/useGeolocation';
@@ -37,7 +37,6 @@ export default function MapScreen() {
   }, [map, location]);
 
   const userPosition = location.status === 'ok' ? location : null;
-  const ourTio = nearestBy(userPosition ?? initial.center, hidden);
 
   const flyTo = (target: LatLng) => map?.flyTo([target.lat, target.lng], Math.max(map.getZoom(), CLOSE_ZOOM));
 
@@ -52,7 +51,7 @@ export default function MapScreen() {
     <div className="screen screen--map">
       <BaseMap center={initial.center} zoom={initial.zoom} mapRef={setMap}>
         {world && <WildLayer world={world} found={found} onSelect={(tio) => setSelected({ kind: 'wild', tio })} />}
-        <HiddenMarkers hidden={hidden} onSelect={(tio) => setSelected({ kind: 'hidden', tio })} />
+        <HiddenMarkers hidden={hidden} disguised onSelect={(tio) => setSelected({ kind: 'hidden', tio })} />
         <UserMarker location={location} />
       </BaseMap>
 
@@ -63,11 +62,6 @@ export default function MapScreen() {
       </div>
 
       <div className="fabs">
-        {ourTio && (
-          <button type="button" className="btn btn--red fab" onClick={() => flyTo(ourTio)}>
-            <span aria-hidden="true">🎁</span> Anar al nostre tió
-          </button>
-        )}
         <button
           type="button"
           className="btn btn--green fab"

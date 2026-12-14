@@ -21,10 +21,10 @@ export function TioCard({ target, location, onFound, onClose }: Props) {
       <button type="button" className="sheet__close" onClick={onClose} aria-label="Tanca">
         ✕
       </button>
-      <div className={`tio-card__art ${target.kind === 'hidden' ? 'tio-card__art--special' : ''}`}>
+      <div className="tio-card__art">
         <TioArt />
       </div>
-      <p className="tio-card__kicker">{target.kind === 'hidden' ? '✨ El tió de casa ✨' : 'Tió salvatge'}</p>
+      <p className="tio-card__kicker">Tió salvatge</p>
       <h2 className="tio-card__name">{tioName(target)}</h2>
       <p className="tio-card__distance">{distance}</p>
       <FoundButton onFound={onFound} />

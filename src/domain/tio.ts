@@ -1,3 +1,5 @@
+import { wildTioName } from './names';
+
 export type HiddenTio = {
   id: string;
   lat: number;
@@ -17,5 +19,5 @@ export type TioRef = { kind: 'hidden'; tio: HiddenTio } | { kind: 'wild'; tio: W
 export const HIDDEN_TIO_NAME = 'El nostre tió!';
 
 export function tioName(ref: TioRef): string {
-  return ref.kind === 'hidden' ? HIDDEN_TIO_NAME : ref.tio.name;
+  return ref.kind === 'hidden' ? wildTioName(ref.tio.id) : ref.tio.name;
 }
