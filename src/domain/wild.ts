@@ -1,7 +1,7 @@
 import type { Bounds, LatLng } from './geo';
 import { distanceMeters } from './geo';
 import type { LandIndex } from './land';
-import { perCellAt } from './density';
+import { expectedPerCellAt, sampleCount } from './density';
 import { wildTioName } from './names';
 import { hashInts, mulberry32 } from './random';
 import type { WildTio } from './tio';
@@ -16,7 +16,7 @@ const CLUSTER_SAMPLE_GRID = 8;
 const BUBBLE_SPACING_PX = 120;
 const MAX_BUBBLES = 90;
 const EXACT_CLUSTER_MAX_LEVEL = 2;
-const NEAREST_MAX_RINGS = 30;
+const NEAREST_MAX_RINGS = 80;
 const CANDIDATE_FACTOR = 4;
 
 // undefined means "not known yet": selection stops there so a tió never appears and then moves.
@@ -76,9 +76,8 @@ function generateCell(land: LandIndex, ix: number, iy: number): Cell {
   if (!land.mayHaveLand(south, west, south + CELL_DEG, west + CELL_DEG)) return EMPTY_CELL;
 
   const random = mulberry32(hashInts(ix, iy));
-  const perCell = perCellAt(south + CELL_DEG / 2, west + CELL_DEG / 2);
-  const spread = Math.floor(perCell / 2);
-  let count = perCell - spread + Math.floor(random() * (2 * spread + 1));
+  const count = sampleCount(expectedPerCellAt(south + CELL_DEG / 2, west + CELL_DEG / 2), random);
+  if (count === 0) return EMPTY_CELL;
 
   const wanted = count * CANDIDATE_FACTOR;
   let points: LatLng[] = [];
@@ -89,10 +88,7 @@ function generateCell(land: LandIndex, ix: number, iy: number): Cell {
     const lng = west + random() * CELL_DEG;
     if (land.isLand(lat, lng)) points.push({ lat, lng });
   }
-  if (points.length === 0) {
-    points = landSamples(land, south, west, CELL_DEG, CELL_SAMPLE_GRID);
-    count = 1;
-  }
+  if (points.length === 0) points = landSamples(land, south, west, CELL_DEG, CELL_SAMPLE_GRID);
 
   const candidates = points.map((p, k) => {
     const id = `w:${ix}:${iy}:${k}`;
@@ -159,10 +155,12 @@ export function createWildWorld(land: LandIndex): WildWorld {
     const size = CELL_DEG * 2 ** level;
     const samples = landSamples(land, sy * size, sx * size, size, CLUSTER_SAMPLE_GRID);
     if (samples.length === 0) return null;
-    const perCellSum = samples.reduce((sum, p) => sum + perCellAt(p.lat, p.lng), 0);
-    const estimate = (perCellSum / CLUSTER_SAMPLE_GRID ** 2) * 4 ** level;
+    const expectedSum = samples.reduce((sum, p) => sum + expectedPerCellAt(p.lat, p.lng), 0);
+    const estimate = (expectedSum / CLUSTER_SAMPLE_GRID ** 2) * 4 ** level;
     // Sampling makes estimates land on suspiciously round fractions; a stable wobble reads as a real census.
     const wobble = 0.92 + mulberry32(hashInts(level, sx, sy))() * 0.16;
+    const count = Math.round(estimate * wobble);
+    if (count === 0) return null;
     const centroidLat = samples.reduce((sum, p) => sum + p.lat, 0) / samples.length;
     const centroidLng = samples.reduce((sum, p) => sum + p.lng, 0) / samples.length;
     // Halfway between land centroid and cell centre: mostly over land, rarely colliding with neighbours.
@@ -170,7 +168,7 @@ export function createWildWorld(land: LandIndex): WildWorld {
       id,
       lat: (centroidLat + (sy + 0.5) * size) / 2,
       lng: (centroidLng + (sx + 0.5) * size) / 2,
-      count: Math.max(1, Math.round(estimate * wobble)),
+      count,
     };
   }
 

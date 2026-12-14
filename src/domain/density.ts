@@ -1,13 +1,15 @@
 type LatLngTuple = readonly [lat: number, lng: number];
 
-export type DensityRegion = { region: string; polygon: readonly LatLngTuple[]; perCell: number };
+import type { Random } from './random';
 
-export const DEFAULT_PER_CELL = 1;
+export type DensityRegion = { region: string; polygon: readonly LatLngTuple[]; expectedPerCell: number };
+
+export const DEFAULT_EXPECTED_PER_CELL = 0.03;
 
 export const DENSITY_REGIONS: readonly DensityRegion[] = [
   {
     region: 'catalunya',
-    perCell: 5,
+    expectedPerCell: 1,
     polygon: [
       [42.43, 3.2], [42.47, 2.87], [42.42, 2.5], [42.47, 1.98], [42.5, 1.72], [42.45, 1.44],
       [42.66, 1.42], [42.76, 1.12], [42.86, 0.86], [42.7, 0.64], [42.4, 0.72], [42.1, 0.63],
@@ -17,7 +19,7 @@ export const DENSITY_REGIONS: readonly DensityRegion[] = [
   },
   {
     region: 'espanya',
-    perCell: 2,
+    expectedPerCell: 0.3,
     polygon: [
       [42.5, 3.4], [42.75, 0.7], [42.9, -0.05], [42.8, -0.6], [43.1, -1.4], [43.4, -1.8],
       [43.6, -3.2], [43.65, -5.2], [43.85, -7.8], [43.4, -9.4], [42.85, -9.4], [41.86, -8.95],
@@ -39,6 +41,12 @@ function contains(polygon: readonly LatLngTuple[], lat: number, lng: number): bo
   return inside;
 }
 
-export function perCellAt(lat: number, lng: number): number {
-  return DENSITY_REGIONS.find((r) => contains(r.polygon, lat, lng))?.perCell ?? DEFAULT_PER_CELL;
+export function expectedPerCellAt(lat: number, lng: number): number {
+  return DENSITY_REGIONS.find((r) => contains(r.polygon, lat, lng))?.expectedPerCell ?? DEFAULT_EXPECTED_PER_CELL;
+}
+
+// Stochastic rounding of a uniform draw in [0, 2λ]: the mean stays exactly λ, so a cell with
+// λ = 1 holds 0, 1 or 2 tiós and one with λ = 0.03 holds one about every 33 cells.
+export function sampleCount(expected: number, random: Random): number {
+  return Math.floor(2 * expected * random() + random());
 }

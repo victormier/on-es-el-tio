@@ -13,12 +13,12 @@ beforeAll(async () => {
 
 const NONE = new Set<string>();
 
-function meanCountAround(lat: number, lng: number): number {
+function meanCountAround(lat: number, lng: number, radius = 3): number {
   const { ix, iy } = cellOf(lat, lng);
   let total = 0;
   let cells = 0;
-  for (let dx = -3; dx <= 3; dx++) {
-    for (let dy = -3; dy <= 3; dy++) {
+  for (let dx = -radius; dx <= radius; dx++) {
+    for (let dy = -radius; dy <= radius; dy++) {
       total += world.cellTios(ix + dx, iy + dy).length;
       cells++;
     }
@@ -45,7 +45,7 @@ describe('wild tió generator', () => {
     );
   });
 
-  it('puts at least one tió in every land cell, all on land', () => {
+  it('places every tió on land', () => {
     const inland = [
       [41.3874, 2.1686],
       [41.98, 2.82],
@@ -57,9 +57,11 @@ describe('wild tió generator', () => {
     ] as const;
     for (const [lat, lng] of inland) {
       const { ix, iy } = cellOf(lat, lng);
-      const tios = world.cellTios(ix, iy);
-      expect(tios.length, `${lat},${lng}`).toBeGreaterThanOrEqual(1);
-      for (const tio of tios) expect(land.isLand(tio.lat, tio.lng)).toBe(true);
+      for (let dx = -5; dx <= 5; dx++) {
+        for (let dy = -5; dy <= 5; dy++) {
+          for (const tio of world.cellTios(ix + dx, iy + dy)) expect(land.isLand(tio.lat, tio.lng), tio.id).toBe(true);
+        }
+      }
     }
   });
 
@@ -69,13 +71,34 @@ describe('wild tió generator', () => {
     expect(world.wildTiosInBounds({ south: 34.9, north: 35.1, west: -40.1, east: -39.9 }, NONE)).toEqual([]);
   });
 
-  it('is denser in Catalonia than in Spain, and in Spain than in France', () => {
-    const catalonia = meanCountAround(41.6, 1.85);
-    const madrid = meanCountAround(40.4168, -3.7038);
-    const lyon = meanCountAround(45.764, 4.8357);
-    expect(catalonia).toBeGreaterThan(madrid);
-    expect(madrid).toBeGreaterThan(lyon);
-    expect(lyon).toBe(1);
+  it('expects about 1 tió per cell in Catalonia, 0.3 in Spain and 0.03 elsewhere', () => {
+    const catalonia = meanCountAround(41.8, 1.6, 20);
+    const madrid = meanCountAround(40.4168, -3.7038, 20);
+    const lyon = meanCountAround(45.764, 4.8357, 20);
+    expect(catalonia).toBeGreaterThan(0.85);
+    expect(catalonia).toBeLessThan(1.15);
+    expect(madrid).toBeGreaterThan(0.24);
+    expect(madrid).toBeLessThan(0.36);
+    expect(lyon).toBeGreaterThan(0.015);
+    expect(lyon).toBeLessThan(0.05);
+    expect(catalonia / madrid).toBeGreaterThan(2.5);
+    expect(madrid / lyon).toBeGreaterThan(6);
+  });
+
+  it('leaves most cells outside Spain empty', () => {
+    const { ix, iy } = cellOf(45.764, 4.8357);
+    const counts = Array.from({ length: 200 }, (_, k) => world.cellTios(ix + k, iy).length);
+    expect(counts.filter((n) => n === 0).length).toBeGreaterThan(170);
+  });
+
+  it('finds a wild tió from the French countryside, where they are sparse', async () => {
+    const origin = { lat: 45.2, lng: 3.0 };
+    const started = performance.now();
+    const nearest = await world.nearestWildTio(origin.lat, origin.lng, NONE);
+    expect(nearest).not.toBeNull();
+    expect(land.isLand(nearest!.lat, nearest!.lng)).toBe(true);
+    expect(distanceMeters(origin, nearest!)).toBeLessThan(40_000);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 
   it('finds a nearby wild tió from Barcelona', async () => {
