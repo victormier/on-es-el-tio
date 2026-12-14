@@ -8,6 +8,7 @@ import { BARCELONA, nearestBy, type LatLng } from '../domain/geo';
 import { tioStore, useTioStore } from '../domain/storage';
 import type { TioRef } from '../domain/tio';
 import { useGeolocation } from '../hooks/useGeolocation';
+import { initialView } from '../hooks/useRoute';
 import { useWildWorld } from '../hooks/useWildWorld';
 import { BaseMap } from '../map/BaseMap';
 import { HiddenMarkers } from '../map/HiddenMarkers';
@@ -24,10 +25,10 @@ export default function MapScreen() {
   const [map, setMap] = useState<LeafletMap | null>(null);
   const [selected, setSelected] = useState<TioRef | null>(null);
   const { message, celebrate } = useCelebration();
-  const [initial] = useState<{ center: LatLng; zoom: number }>(() =>
-    hidden[0] ? { center: hidden[0], zoom: USER_ZOOM } : { center: BARCELONA, zoom: 14 },
+  const [initial] = useState(() =>
+    initialView(hidden[0] ? { center: hidden[0], zoom: USER_ZOOM } : { center: BARCELONA, zoom: 14 }),
   );
-  const centeredOnUser = useRef(false);
+  const centeredOnUser = useRef(initial.fromUrl);
 
   useEffect(() => {
     if (!map || location.status !== 'ok' || centeredOnUser.current) return;

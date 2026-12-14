@@ -1121,3 +1121,7 @@ h2 {
   color: var(--ink-soft);
   font-size: 0.85rem;
 }
+
+.hidden-share {
+  margin-top: 0.9rem;
+}

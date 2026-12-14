@@ -49,6 +49,25 @@ describe('tió store', () => {
     expect(notified).toBe(3);
   });
 
+  it('imports shared tiós once, skipping any within 10 m of one already hidden', () => {
+    const storage = memoryStorage();
+    const store = createTioStore(storage);
+    store.addHidden(tio);
+    let notified = 0;
+    store.subscribe(() => notified++);
+    const nearby = { lat: tio.lat + 0.00005, lng: tio.lng };
+    const elsewhere = { lat: 41.4, lng: 2.18 };
+    store.importHidden([nearby, elsewhere, elsewhere], 99);
+    const hidden = createTioStore(storage).getSnapshot().hidden;
+    expect(hidden.map(({ lat, lng, placedAt }) => ({ lat, lng, placedAt }))).toEqual([
+      { lat: tio.lat, lng: tio.lng, placedAt: 1 },
+      { ...elsewhere, placedAt: 99 },
+    ]);
+    store.importHidden([elsewhere, nearby]);
+    expect(store.getSnapshot().hidden).toHaveLength(2);
+    expect(notified).toBe(1);
+  });
+
   it('keeps working in memory when storage throws', () => {
     const store = createTioStore({
       getItem: () => {

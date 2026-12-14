@@ -23,7 +23,7 @@ export function useCelebration() {
     setMessage(text ?? MESSAGES[Math.floor(Math.random() * MESSAGES.length)]!);
   }, []);
 
-  return { message, celebrate };
+  return { message, celebrate, announce: setMessage };
 }
 
 export function Toast({ message }: { message: string | null }) {

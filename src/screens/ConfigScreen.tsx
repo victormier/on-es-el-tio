@@ -8,6 +8,7 @@ import { TopBar } from '../components/TopBar';
 import { BARCELONA, type LatLng } from '../domain/geo';
 import { newHiddenTioId, tioStore, useTioStore } from '../domain/storage';
 import { useGeolocation } from '../hooks/useGeolocation';
+import { initialView, shareUrl } from '../hooks/useRoute';
 import { BaseMap } from '../map/BaseMap';
 import { HiddenMarkers } from '../map/HiddenMarkers';
 import { pinIcon } from '../map/icons';
@@ -57,11 +58,11 @@ export default function ConfigScreen() {
   const [map, setMap] = useState<LeafletMap | null>(null);
   const [draft, setDraft] = useState<LatLng | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const { message, celebrate } = useCelebration();
+  const { message, celebrate, announce } = useCelebration();
   const [initial] = useState(() =>
-    hidden[0] ? { center: hidden[0], zoom: PLACE_ZOOM - 1 } : { center: BARCELONA, zoom: 14 },
+    initialView(hidden[0] ? { center: hidden[0], zoom: PLACE_ZOOM - 1 } : { center: BARCELONA, zoom: 14 }),
   );
-  const centered = useRef(hidden.length > 0);
+  const centered = useRef(initial.fromUrl || hidden.length > 0);
 
   useEffect(() => {
     if (!map || location.status !== 'ok' || centered.current) return;
@@ -94,6 +95,24 @@ export default function ConfigScreen() {
     tioStore.addHidden({ id: newHiddenTioId(), lat: draft.lat, lng: draft.lng, placedAt: Date.now() });
     setDraft(null);
     celebrate(undefined, 'Tió amagat! Ara, a buscar-lo! 🤫');
+  };
+
+  const shareLink = async () => {
+    const url = shareUrl(hidden);
+    if ('share' in navigator) {
+      try {
+        await navigator.share({ title: 'On és el tió?', text: 'Hi ha un tió amagat! Obre l’enllaç per buscar-lo 🪵', url });
+        return;
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      announce('Copiat! ✅');
+    } catch {
+      announce('No hem pogut copiar l’enllaç 😕');
+    }
   };
 
   return (
@@ -158,6 +177,11 @@ export default function ConfigScreen() {
             </li>
           ))}
         </ul>
+        {hidden.length > 0 && (
+          <button type="button" className="btn btn--green btn--wide hidden-share" onClick={shareLink}>
+            🔗 Comparteix l’enllaç
+          </button>
+        )}
       </section>
       <Toast message={message} />
     </div>

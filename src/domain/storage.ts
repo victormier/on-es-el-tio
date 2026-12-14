@@ -1,5 +1,8 @@
 import { useSyncExternalStore } from 'react';
+import { distanceMeters, type LatLng } from './geo';
 import type { HiddenTio, TioRef } from './tio';
+
+const SAME_SPOT_METERS = 10;
 
 export const STORAGE_KEYS = { hidden: 'tio:hidden', found: 'tio:found' } as const;
 
@@ -87,6 +90,14 @@ export function createTioStore(storage: KeyValueStorage | null) {
     },
     addHidden(tio: HiddenTio) {
       commit({ ...snapshot, hidden: [...snapshot.hidden, tio] });
+    },
+    importHidden(positions: readonly LatLng[], now = Date.now()) {
+      const hidden = [...snapshot.hidden];
+      for (const { lat, lng } of positions) {
+        if (hidden.some((t) => distanceMeters(t, { lat, lng }) < SAME_SPOT_METERS)) continue;
+        hidden.push({ id: newHiddenTioId(), lat, lng, placedAt: now });
+      }
+      if (hidden.length > snapshot.hidden.length) commit({ ...snapshot, hidden });
     },
     removeHidden(id: string) {
       commit({ ...snapshot, hidden: snapshot.hidden.filter((t) => t.id !== id) });
