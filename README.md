@@ -1,0 +1,38 @@
+# On és el tió?
+
+A mobile-first web app for hunting the *tió de Nadal*. An adult hides the real tió and marks the spot on a map. The kids then find it with the map or the compass, playing "hot and cold" as they get closer. Fake "wild" tiós are scattered across every landmass on Earth, so there is always one to find nearby.
+
+The UI is in Catalan. There is no backend: hidden tiós and found tiós live in `localStorage`.
+
+## Run locally
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # unit tests (Vitest)
+npm run build      # type-check and build into dist/
+npm run preview    # serve the production build
+```
+
+Geolocation and the compass need a secure context. `localhost` counts. To try it on a phone, deploy it or use an HTTPS tunnel.
+
+## Deploy to Vercel
+
+No API keys, accounts, or environment variables are needed. The map uses OpenStreetMap's public raster tiles.
+
+1. Run `npx vercel` in this folder and accept the defaults, or import the repository at vercel.com/new.
+2. If asked, set the framework to **Vite**, the build command to `npm run build`, and the output directory to `dist`.
+
+`vercel.json` already sets these values and rewrites every path to `index.html`.
+
+## How it works
+
+- Routes are hash-based (`#/`, `#/configurar`, `#/mapa`, `#/bruixola`), so the phone's back button works.
+- The settings screen sits behind a press-and-hold on the gear icon (about 1.5 seconds).
+- Wild tiós come from `src/domain/wild.ts`. The world is split into 0.02° cells (about 2 km). Each cell seeds its own PRNG, so the same cell always yields the same tiós. Density comes from a region table: Catalonia, then Spain, then everywhere else. Points are kept only if they fall on land, using Natural Earth `land-50m` from `world-atlas`, loaded on demand.
+- Zoomed out (below zoom 13), the map shows bubbles with estimated counts instead of individual tiós.
+- The tile layer is configured in `src/domain/map.ts`.
+
+## Icons
+
+`npm run icon` regenerates `public/icon.svg` from the same tió drawing the app uses (`src/components/tioSvg.ts`). The PNG icons in `public/` were rendered from that SVG.

@@ -58,7 +58,7 @@ export default function ConfigScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const { message, celebrate } = useCelebration();
   const [initial] = useState(() =>
-    hidden[0] ? { center: hidden[0] as LatLng, zoom: PLACE_ZOOM - 1 } : { center: BARCELONA, zoom: 14 },
+    hidden[0] ? { center: hidden[0], zoom: PLACE_ZOOM - 1 } : { center: BARCELONA, zoom: 14 },
   );
   const centered = useRef(hidden.length > 0);
 

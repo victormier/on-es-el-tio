@@ -1,6 +1,5 @@
 import { Marker } from 'react-leaflet';
-import type { HiddenTio } from '../domain/tio';
-import { HIDDEN_TIO_NAME } from '../domain/tio';
+import { HIDDEN_TIO_NAME, type HiddenTio } from '../domain/tio';
 import { hiddenIcon } from './icons';
 
 type Props = { hidden: readonly HiddenTio[]; onSelect?: (tio: HiddenTio) => void };

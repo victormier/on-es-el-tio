@@ -101,8 +101,6 @@ export function createTioStore(storage: KeyValueStorage | null) {
   };
 }
 
-export type TioStore = ReturnType<typeof createTioStore>;
-
 function browserStorage(): Storage | null {
   try {
     return window.localStorage;
