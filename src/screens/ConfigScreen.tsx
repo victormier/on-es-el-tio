@@ -2,6 +2,7 @@ import type { LeafletEventHandlerFnMap, Map as LeafletMap, Marker as LeafletMark
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Marker, useMapEvents } from 'react-leaflet';
 import { Toast, useCelebration } from '../components/Celebration';
+import { PlaceSearch } from '../components/PlaceSearch';
 import { TioArt } from '../components/TioArt';
 import { TopBar } from '../components/TopBar';
 import { BARCELONA, type LatLng } from '../domain/geo';
@@ -82,6 +83,12 @@ export default function ConfigScreen() {
     map?.flyTo([location.lat, location.lng], PLACE_ZOOM);
   };
 
+  const placeAt = (position: LatLng) => {
+    setNotice(null);
+    setDraft(position);
+    map?.flyTo([position.lat, position.lng], PLACE_ZOOM - 1);
+  };
+
   const save = () => {
     if (!draft) return;
     tioStore.addHidden({ id: newHiddenTioId(), lat: draft.lat, lng: draft.lng, placedAt: Date.now() });
@@ -100,6 +107,7 @@ export default function ConfigScreen() {
 
       <div className="overlay overlay--top">
         <TopBar title="Amaga el tió" />
+        <PlaceSearch onPick={placeAt} />
         <div className="chip chip--hint">
           {draft ? 'Arrossega el marcador fins al lloc exacte 📍' : 'Toca el mapa on has amagat el tió 🗺️'}
         </div>
