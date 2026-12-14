@@ -86,5 +86,8 @@ export function loadLand(): Promise<LandIndex> {
     );
     return buildLandIndex(polygons);
   });
+  landPromise.catch(() => {
+    landPromise = null;
+  });
   return landPromise;
 }
