@@ -51,7 +51,7 @@
 }
 
 .marker--hidden,
-.marker--draft {
+.marker--pin {
   position: relative;
 }
 
@@ -68,18 +68,37 @@
   pointer-events: none;
 }
 
-.marker--hidden .marker__hit,
-.marker--draft > svg {
+.marker--hidden .marker__hit {
   position: relative;
   animation: bob 2.2s ease-in-out infinite;
 }
 
-.marker--draft {
+.marker--pin {
   cursor: grab;
 }
 
-.marker--draft .marker__glow {
-  background: radial-gradient(circle, rgb(42 157 143 / 0.6), rgb(42 157 143 / 0) 65%);
+.marker--pin svg {
+  position: relative;
+  transform-origin: 50% 54px;
+  filter: drop-shadow(0 4px 3px rgb(61 43 31 / 0.35));
+  transition: transform 120ms ease-out;
+}
+
+.marker--pin.leaflet-drag-target svg {
+  transform: scale(1.18);
+  cursor: grabbing;
+}
+
+.pin__shadow {
+  position: absolute;
+  left: 22px;
+  top: 54px;
+  width: 22px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(61 43 31 / 0.35);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 
 .marker__label {
@@ -100,7 +119,9 @@
   pointer-events: none;
 }
 
-.marker--draft .marker__label {
+.marker--pin .marker__label {
+  top: auto;
+  bottom: calc(100% + 6px);
   background: var(--green);
   color: var(--white);
 }

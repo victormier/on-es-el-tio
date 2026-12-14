@@ -22,11 +22,16 @@ export const hiddenIcon = L.divIcon({
   iconAnchor: [46, 76],
 });
 
-export const draftIcon = L.divIcon({
-  className: 'marker marker--draft',
-  html: `<div class="marker__glow"></div>${TIO}<span class="marker__label">Arrossega’m!</span>`,
-  iconSize: [92, 82],
-  iconAnchor: [46, 76],
+const PIN = `<svg viewBox="0 0 44 56" aria-hidden="true">
+<path d="M22 54 C22 54 5 34 5 21 A17 17 0 1 1 39 21 C39 34 22 54 22 54 Z" fill="#E63946" stroke="#3D2B1F" stroke-width="3" stroke-linejoin="round"/>
+<circle cx="22" cy="21" r="6.5" fill="#FFF4E0" stroke="#3D2B1F" stroke-width="2.5"/>
+</svg>`;
+
+export const pinIcon = L.divIcon({
+  className: 'marker marker--pin',
+  html: `<span class="pin__shadow"></span>${PIN}<span class="marker__label">Arrossega’m!</span>`,
+  iconSize: [44, 56],
+  iconAnchor: [22, 54],
 });
 
 const KID = `<svg viewBox="0 0 48 48" aria-hidden="true">

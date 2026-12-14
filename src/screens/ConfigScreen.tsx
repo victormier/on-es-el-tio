@@ -9,7 +9,7 @@ import { newHiddenTioId, tioStore, useTioStore } from '../domain/storage';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { BaseMap } from '../map/BaseMap';
 import { HiddenMarkers } from '../map/HiddenMarkers';
-import { draftIcon } from '../map/icons';
+import { pinIcon } from '../map/icons';
 import { UserMarker } from '../map/UserMarker';
 
 const PLACE_ZOOM = 18;
@@ -42,7 +42,7 @@ function DraftMarker({ position, onMove }: { position: LatLng; onMove: (p: LatLn
     <Marker
       ref={markerRef}
       position={[position.lat, position.lng]}
-      icon={draftIcon}
+      icon={pinIcon}
       draggable
       eventHandlers={handlers}
       zIndexOffset={3000}
@@ -101,7 +101,7 @@ export default function ConfigScreen() {
       <div className="overlay overlay--top">
         <TopBar title="Amaga el tió" />
         <div className="chip chip--hint">
-          {draft ? 'Arrossega el tió fins al lloc exacte 👆' : 'Toca el mapa on has amagat el tió 🗺️'}
+          {draft ? 'Arrossega el marcador fins al lloc exacte 📍' : 'Toca el mapa on has amagat el tió 🗺️'}
         </div>
       </div>
 
