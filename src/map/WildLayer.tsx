@@ -1,10 +1,11 @@
 import type { Map as LeafletMap } from 'leaflet';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Marker, useMap, useMapEvents } from 'react-leaflet';
 import type { Bounds } from '../domain/geo';
 import type { WildTio } from '../domain/tio';
 import { INDIVIDUAL_MIN_ZOOM, type WildWorld } from '../domain/wild';
 import { clusterIcon, wildIcon } from './icons';
+import { ensureWater, peekWater } from './waterMask';
 
 type View = { bounds: Bounds; zoom: number };
 
@@ -24,9 +25,19 @@ export function WildLayer({ world, found, onSelect }: Props) {
   useMapEvents({ moveend: () => setView(readView(map)) });
 
   const showIndividuals = view.zoom >= INDIVIDUAL_MIN_ZOOM;
+  const [masked, setMasked] = useState<View | null>(null);
+  useEffect(() => {
+    if (!showIndividuals) return;
+    let active = true;
+    void ensureWater(view.bounds).then(() => active && setMasked(view));
+    return () => {
+      active = false;
+    };
+  }, [view, showIndividuals]);
+
   const tios = useMemo(
-    () => (showIndividuals ? world.wildTiosInBounds(view.bounds, found) : []),
-    [world, view, found, showIndividuals],
+    () => (showIndividuals && masked ? world.wildTiosInBounds(masked.bounds, found, peekWater) : []),
+    [world, masked, found, showIndividuals],
   );
   const clusters = useMemo(
     () => (showIndividuals ? [] : world.clustersInBounds(view.bounds, view.zoom)),

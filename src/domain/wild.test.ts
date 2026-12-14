@@ -78,17 +78,17 @@ describe('wild tió generator', () => {
     expect(lyon).toBe(1);
   });
 
-  it('finds a nearby wild tió from Barcelona', () => {
+  it('finds a nearby wild tió from Barcelona', async () => {
     const origin = { lat: 41.3874, lng: 2.1686 };
-    const nearest = world.nearestWildTio(origin.lat, origin.lng, NONE);
+    const nearest = await world.nearestWildTio(origin.lat, origin.lng, NONE);
     expect(nearest).not.toBeNull();
     expect(distanceMeters(origin, nearest!)).toBeLessThan(2500);
   });
 
-  it('skips found tiós when searching for the nearest one', () => {
+  it('skips found tiós when searching for the nearest one', async () => {
     const origin = { lat: 41.3874, lng: 2.1686 };
-    const first = world.nearestWildTio(origin.lat, origin.lng, NONE)!;
-    const second = world.nearestWildTio(origin.lat, origin.lng, new Set([first.id]));
+    const first = (await world.nearestWildTio(origin.lat, origin.lng, NONE))!;
+    const second = await world.nearestWildTio(origin.lat, origin.lng, new Set([first.id]));
     expect(second).not.toBeNull();
     expect(second!.id).not.toBe(first.id);
   });

@@ -29,7 +29,7 @@ No API keys, accounts, or environment variables are needed. The map uses OpenStr
 
 - Routes are hash-based (`#/`, `#/configurar`, `#/mapa`, `#/bruixola`), so the phone's back button works.
 - The settings screen sits behind a press-and-hold on the gear icon (about 1.5 seconds).
-- Wild tiós come from `src/domain/wild.ts`. The world is split into 0.02° cells (about 2 km). Each cell seeds its own PRNG, so the same cell always yields the same tiós. Density comes from a region table: Catalonia, then Spain, then everywhere else. Points are kept only if they fall on land, using Natural Earth `land-50m` from `world-atlas`, loaded on demand.
+- Wild tiós come from `src/domain/wild.ts`. The world is split into 0.02° cells (about 2 km). Each cell seeds its own PRNG, so the same cell always yields the same tiós. Density comes from a region table: Catalonia, then Spain, then everywhere else. Each cell yields an ordered list of candidate points on land, using Natural Earth `land-50m` from `world-atlas`, loaded on demand. That coastline is too coarse for 2 km cells, so `src/map/waterMask.ts` reads the sea colour from the OpenStreetMap tiles at zoom 13 and the cell keeps its first candidates that are not in the water. The map and the compass both use this mask. If a tile cannot be loaded, the coarse mask decides alone.
 - Zoomed out (below zoom 13), the map shows bubbles with estimated counts instead of individual tiós.
 - The tile layer is configured in `src/domain/map.ts`.
 

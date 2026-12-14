@@ -17,14 +17,29 @@ const BUBBLE_SPACING_PX = 120;
 const MAX_BUBBLES = 90;
 const EXACT_CLUSTER_MAX_LEVEL = 2;
 const NEAREST_MAX_RINGS = 30;
+const CANDIDATE_FACTOR = 4;
+
+// undefined means "not known yet": selection stops there so a tió never appears and then moves.
+export type WaterProbe = (p: LatLng, index: number) => boolean | undefined;
+export type AsyncWaterProbe = (p: LatLng) => Promise<boolean>;
+
+const COARSE_ONLY: WaterProbe = () => false;
+
+type Cell = { count: number; candidates: readonly WildTio[] };
+const EMPTY_CELL: Cell = { count: 0, candidates: [] };
 
 export type Cluster = { id: string; lat: number; lng: number; count: number };
 
 export type WildWorld = {
-  cellTios(ix: number, iy: number): readonly WildTio[];
-  wildTiosInBounds(bounds: Bounds, found: ReadonlySet<string>): WildTio[];
+  cellTios(ix: number, iy: number, isWater?: WaterProbe): readonly WildTio[];
+  wildTiosInBounds(bounds: Bounds, found: ReadonlySet<string>, isWater?: WaterProbe): WildTio[];
   clustersInBounds(bounds: Bounds, zoom: number): Cluster[];
-  nearestWildTio(lat: number, lng: number, found: ReadonlySet<string>): WildTio | null;
+  nearestWildTio(
+    lat: number,
+    lng: number,
+    found: ReadonlySet<string>,
+    isWater?: AsyncWaterProbe,
+  ): Promise<WildTio | null>;
 };
 
 export function cellOf(lat: number, lng: number): { ix: number; iy: number } {
@@ -55,31 +70,46 @@ function landSamples(land: LandIndex, south: number, west: number, size: number,
   return points;
 }
 
-function generateCell(land: LandIndex, ix: number, iy: number): WildTio[] {
+function generateCell(land: LandIndex, ix: number, iy: number): Cell {
   const south = iy * CELL_DEG;
   const west = ix * CELL_DEG;
-  if (!land.mayHaveLand(south, west, south + CELL_DEG, west + CELL_DEG)) return [];
+  if (!land.mayHaveLand(south, west, south + CELL_DEG, west + CELL_DEG)) return EMPTY_CELL;
 
   const random = mulberry32(hashInts(ix, iy));
   const perCell = perCellAt(south + CELL_DEG / 2, west + CELL_DEG / 2);
   const spread = Math.floor(perCell / 2);
-  const count = perCell - spread + Math.floor(random() * (2 * spread + 1));
+  let count = perCell - spread + Math.floor(random() * (2 * spread + 1));
 
-  const points: LatLng[] = [];
-  for (let attempt = 0; attempt < count * 6 && points.length < count; attempt++) {
+  const wanted = count * CANDIDATE_FACTOR;
+  let points: LatLng[] = [];
+  for (let attempt = 0; attempt < wanted * 6 && points.length < wanted; attempt++) {
+    // Open-sea cells inside a continent's bounding box must stay cheap for the nearest search.
+    if (points.length === 0 && attempt >= count * 6) break;
     const lat = south + random() * CELL_DEG;
     const lng = west + random() * CELL_DEG;
     if (land.isLand(lat, lng)) points.push({ lat, lng });
   }
   if (points.length === 0) {
-    const fallback = landSamples(land, south, west, CELL_DEG, CELL_SAMPLE_GRID)[0];
-    if (fallback) points.push(fallback);
+    points = landSamples(land, south, west, CELL_DEG, CELL_SAMPLE_GRID);
+    count = 1;
   }
 
-  return points.map((p, k) => {
+  const candidates = points.map((p, k) => {
     const id = `w:${ix}:${iy}:${k}`;
     return { id, lat: round6(p.lat), lng: round6(p.lng), name: wildTioName(id) };
   });
+  return { count, candidates };
+}
+
+function selectTios(cell: Cell, isWater: WaterProbe): WildTio[] {
+  const tios: WildTio[] = [];
+  for (let k = 0; k < cell.candidates.length && tios.length < cell.count; k++) {
+    const candidate = cell.candidates[k]!;
+    const water = isWater(candidate, k);
+    if (water === undefined) break;
+    if (!water) tios.push(candidate);
+  }
+  return tios;
 }
 
 function clusterLevel(bounds: Bounds, zoom: number): number {
@@ -93,14 +123,24 @@ function clusterLevel(bounds: Bounds, zoom: number): number {
 }
 
 export function createWildWorld(land: LandIndex): WildWorld {
-  const cellCache = new Map<string, WildTio[]>();
+  const cellCache = new Map<string, Cell>();
   const clusterCache = new Map<string, Cluster | null>();
 
-  function cellTios(ix: number, iy: number): WildTio[] {
+  function cellAt(ix: number, iy: number): Cell {
     const key = `${ix}:${iy}`;
-    let tios = cellCache.get(key);
-    if (!tios) cellCache.set(key, (tios = generateCell(land, ix, iy)));
-    return tios;
+    let cell = cellCache.get(key);
+    if (!cell) cellCache.set(key, (cell = generateCell(land, ix, iy)));
+    return cell;
+  }
+
+  function cellTios(ix: number, iy: number, isWater: WaterProbe = COARSE_ONLY): WildTio[] {
+    return selectTios(cellAt(ix, iy), isWater);
+  }
+
+  async function cellTiosAsync(ix: number, iy: number, isWater: AsyncWaterProbe): Promise<WildTio[]> {
+    const cell = cellAt(ix, iy);
+    const water = await Promise.all(cell.candidates.map(isWater));
+    return selectTios(cell, (_, k) => water[k]);
   }
 
   function exactCluster(id: string, level: number, sx: number, sy: number): Cluster | null {
@@ -146,7 +186,7 @@ export function createWildWorld(land: LandIndex): WildWorld {
   return {
     cellTios,
 
-    wildTiosInBounds(rawBounds, found) {
+    wildTiosInBounds(rawBounds, found, isWater) {
       const b = clampBounds(rawBounds);
       const min = cellOf(b.south, b.west);
       const max = cellOf(b.north, b.east);
@@ -162,7 +202,7 @@ export function createWildWorld(land: LandIndex): WildWorld {
       );
       const result: WildTio[] = [];
       for (const { ix, iy } of cells) {
-        for (const tio of cellTios(ix, iy)) {
+        for (const tio of cellTios(ix, iy, isWater)) {
           if (found.has(tio.id)) continue;
           if (result.length >= MAX_INDIVIDUAL_TIOS) return result;
           result.push(tio);
@@ -185,7 +225,7 @@ export function createWildWorld(land: LandIndex): WildWorld {
       return clusters;
     },
 
-    nearestWildTio(lat, lng, found) {
+    async nearestWildTio(lat, lng, found, isWater = async () => false) {
       const origin = { lat, lng };
       const { ix: cx, iy: cy } = cellOf(lat, lng);
       const minCellMeters = 111_320 * CELL_DEG * Math.max(0.05, Math.cos((lat * Math.PI) / 180));
@@ -193,17 +233,18 @@ export function createWildWorld(land: LandIndex): WildWorld {
       let bestDistance = Infinity;
       for (let r = 0; r <= NEAREST_MAX_RINGS; r++) {
         if (best && (r - 1) * minCellMeters > bestDistance) break;
+        const ring: Promise<WildTio[]>[] = [];
         for (let dx = -r; dx <= r; dx++) {
           for (let dy = -r; dy <= r; dy++) {
-            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-            for (const tio of cellTios(cx + dx, cy + dy)) {
-              if (found.has(tio.id)) continue;
-              const d = distanceMeters(origin, tio);
-              if (d < bestDistance) {
-                best = tio;
-                bestDistance = d;
-              }
-            }
+            if (Math.max(Math.abs(dx), Math.abs(dy)) === r) ring.push(cellTiosAsync(cx + dx, cy + dy, isWater));
+          }
+        }
+        for (const tio of (await Promise.all(ring)).flat()) {
+          if (found.has(tio.id)) continue;
+          const d = distanceMeters(origin, tio);
+          if (d < bestDistance) {
+            best = tio;
+            bestDistance = d;
           }
         }
       }

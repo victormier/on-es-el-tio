@@ -1,20 +1,20 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Toast, useCelebration } from '../components/Celebration';
 import { CompassDial } from '../components/CompassDial';
 import { FoundButton } from '../components/FoundButton';
 import { LocationBanner } from '../components/LocationBanner';
 import { TioArt } from '../components/TioArt';
 import { TopBar } from '../components/TopBar';
-import { bearingDegrees, distanceMeters, nearestBy, type LatLng } from '../domain/geo';
+import { bearingDegrees, distanceMeters, nearestBy } from '../domain/geo';
 import { formatDistance } from '../domain/format';
 import { hotCold } from '../domain/hotCold';
 import { tioStore, useTioStore } from '../domain/storage';
-import { tioName, type HiddenTio, type TioRef } from '../domain/tio';
-import type { WildWorld } from '../domain/wild';
+import { tioName, type TioRef, type WildTio } from '../domain/tio';
 import { useCompass, type CompassStatus } from '../hooks/useCompass';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { useWakeLock } from '../hooks/useWakeLock';
 import { useWildWorld } from '../hooks/useWildWorld';
+import { waterAt } from '../map/waterMask';
 
 const STATUS_NOTES: Record<CompassStatus, string | null> = {
   'needs-permission': null,
@@ -23,19 +23,6 @@ const STATUS_NOTES: Record<CompassStatus, string | null> = {
   unsupported: 'Aquest aparell no té brúixola. Posa el nord (N) a dalt i segueix la fletxa!',
   denied: 'No tenim permís per fer servir la brúixola. Juga a fred i calent!',
 };
-
-function pickTarget(
-  origin: LatLng | null,
-  hidden: readonly HiddenTio[],
-  world: WildWorld | null,
-  found: ReadonlySet<string>,
-): TioRef | null {
-  const ours = origin ? nearestBy(origin, hidden) : (hidden[0] ?? null);
-  if (ours) return { kind: 'hidden', tio: ours };
-  if (!origin || !world) return null;
-  const wild = world.nearestWildTio(origin.lat, origin.lng, found);
-  return wild ? { kind: 'wild', tio: wild } : null;
-}
 
 export default function CompassScreen() {
   useWakeLock();
@@ -48,16 +35,28 @@ export default function CompassScreen() {
   const origin = location.status === 'ok' ? location : null;
   const roundedLat = origin && Math.round(origin.lat * 1e4) / 1e4;
   const roundedLng = origin && Math.round(origin.lng * 1e4) / 1e4;
-  const target = useMemo(
+  const ours = useMemo(
     () =>
-      pickTarget(
-        roundedLat === null || roundedLng === null ? null : { lat: roundedLat, lng: roundedLng },
-        hidden,
-        world,
-        found,
-      ),
-    [roundedLat, roundedLng, hidden, world, found],
+      roundedLat === null || roundedLng === null
+        ? (hidden[0] ?? null)
+        : nearestBy({ lat: roundedLat, lng: roundedLng }, hidden),
+    [roundedLat, roundedLng, hidden],
   );
+
+  const [wild, setWild] = useState<WildTio | null>(null);
+  useEffect(() => {
+    if (ours || roundedLat === null || roundedLng === null || !world) return;
+    let active = true;
+    void world.nearestWildTio(roundedLat, roundedLng, found, waterAt).then((tio) => active && setWild(tio));
+    return () => {
+      active = false;
+    };
+  }, [ours, roundedLat, roundedLng, world, found]);
+
+  const liveWild = origin && wild && !found.has(wild.id) ? wild : null;
+  let target: TioRef | null = null;
+  if (ours) target = { kind: 'hidden', tio: ours };
+  else if (liveWild) target = { kind: 'wild', tio: liveWild };
 
   const distance = origin && target ? distanceMeters(origin, target.tio) : null;
   const bearing = origin && target ? bearingDegrees(origin, target.tio) : null;
