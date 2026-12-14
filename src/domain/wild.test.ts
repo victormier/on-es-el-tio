@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
-import { distanceMeters } from './geo';
+import { distanceMeters, type LatLng } from './geo';
 import { loadLand, type LandIndex } from './land';
 import { cellOf, createWildWorld, type WildWorld } from './wild';
 
@@ -120,5 +120,53 @@ describe('wild tió generator', () => {
     const b = world.cellTios(...Object.values(cellOf(41.45, 2.25)) as [number, number]);
     expect(a[0]).not.toEqual(b[0]);
     for (const tio of [...a, ...b]) expect(tio.name).toMatch(/^Tió /);
+  });
+
+  describe('with a precise water mask', () => {
+    const { ix, iy } = cellOf(41.3874, 2.1686);
+    const midLng = (ix + 0.5) * 0.02;
+    const eastIsWater = (p: LatLng) => p.lng > midLng;
+
+    it('keeps tiós out of the water without renaming the ones on land', () => {
+      const coarse = new Map(world.cellTios(ix, iy).map((t) => [t.id, t]));
+      const masked = world.cellTios(ix, iy, eastIsWater);
+      expect(masked.length).toBeGreaterThanOrEqual(1);
+      for (const tio of masked) {
+        expect(eastIsWater(tio), tio.id).toBe(false);
+        expect(tio.id).toMatch(new RegExp(`^w:${ix}:${iy}:\\d+$`));
+        if (coarse.has(tio.id)) expect(tio).toEqual(coarse.get(tio.id));
+      }
+      expect(createWildWorld(land).cellTios(ix, iy, eastIsWater)).toEqual(masked);
+      expect(world.cellTios(ix, iy, eastIsWater)).toEqual(masked);
+    });
+
+    it('still fills a cell whose first candidates are in the water', () => {
+      const first = world.cellTios(ix, iy);
+      const firstAreWater = (p: LatLng) => first.some((t) => t.lat === p.lat && t.lng === p.lng);
+      const masked = world.cellTios(ix, iy, firstAreWater);
+      expect(masked.length).toBeGreaterThanOrEqual(1);
+      for (const tio of masked) expect(first.map((t) => t.id)).not.toContain(tio.id);
+    });
+
+    it('leaves a cell empty when the map shows only water or is not known yet', () => {
+      expect(world.cellTios(ix, iy, () => true)).toEqual([]);
+      expect(world.cellTios(ix, iy, () => undefined)).toEqual([]);
+    });
+
+    it('filters the visible set', () => {
+      const bounds = { south: 41.36, north: 41.42, west: 2.14, east: 2.2 };
+      const visible = world.wildTiosInBounds(bounds, NONE, eastIsWater);
+      expect(visible.length).toBeGreaterThan(0);
+      expect(visible.filter(eastIsWater)).toEqual([]);
+    });
+
+    it('never sends the compass to a tió in the water', async () => {
+      const origin = { lat: 41.3874, lng: 2.1686 };
+      const nearIsWater = async (p: LatLng) => distanceMeters(origin, p) < 1500;
+      const nearest = await world.nearestWildTio(origin.lat, origin.lng, NONE, nearIsWater);
+      expect(nearest).not.toBeNull();
+      expect(distanceMeters(origin, nearest!)).toBeGreaterThanOrEqual(1500);
+      expect(distanceMeters(origin, nearest!)).toBeLessThan(4000);
+    });
   });
 });
