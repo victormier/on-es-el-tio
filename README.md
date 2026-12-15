@@ -32,7 +32,8 @@ No API keys, accounts, or environment variables are needed. The map uses OpenStr
 - The settings screen sits behind a press-and-hold on the gear icon (about 1.5 seconds). Its search box takes coordinates (`41.4036, 2.1744`) or a place name. Names go to OpenStreetMap's free Nominatim service, only when the search is submitted and at most once a second.
 - Wild tiós come from `src/domain/wild.ts`. The world is split into 0.02° cells (about 2 km). Each cell seeds its own PRNG, so the same cell always yields the same tiós. Density comes from a region table of expected tiós per cell: 1 in Catalonia, 0.3 in the rest of Spain and 0.03 everywhere else, so most cells outside Spain are empty. Each cell yields an ordered list of candidate points on land, using Natural Earth `land-50m` from `world-atlas`, loaded on demand. That coastline is too coarse for 2 km cells, so `src/map/waterMask.ts` reads the sea colour from the OpenStreetMap tiles at zoom 13 and the cell keeps its first candidates that are not in the water. The map and the compass both use this mask. If a tile cannot be loaded, the coarse mask decides alone.
 - Zoomed out (below zoom 13), the map shows bubbles with estimated counts instead of individual tiós.
-- The tile layer is configured in `src/domain/map.ts`.
+- The map layers are configured in `src/domain/map.ts`.
+- The satellite view needs no key. It shows EOX Sentinel-2 cloudless 2016 (CC BY 4.0, about 10 m per pixel) worldwide, with IGN's PNOA aerial photos (CC BY 4.0) on top in Spain from zoom 12. Both licences require the on-screen credits.
 
 ## Icons
 

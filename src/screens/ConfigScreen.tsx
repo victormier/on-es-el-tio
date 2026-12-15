@@ -2,12 +2,15 @@ import type { LeafletEventHandlerFnMap, Map as LeafletMap, Marker as LeafletMark
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Marker, useMapEvents } from 'react-leaflet';
 import { Toast, useCelebration } from '../components/Celebration';
+import { MapStyleToggle } from '../components/MapStyleToggle';
 import { PlaceSearch } from '../components/PlaceSearch';
 import { TioArt } from '../components/TioArt';
 import { TopBar } from '../components/TopBar';
 import { BARCELONA, type LatLng } from '../domain/geo';
+import { MAP_CREDITS } from '../domain/map';
 import { newHiddenTioId, tioStore, useTioStore } from '../domain/storage';
 import { useGeolocation } from '../hooks/useGeolocation';
+import { useMapStyle } from '../hooks/useMapStyle';
 import { initialView, shareUrl } from '../hooks/useRoute';
 import { BaseMap } from '../map/BaseMap';
 import { HiddenMarkers } from '../map/HiddenMarkers';
@@ -55,6 +58,7 @@ function DraftMarker({ position, onMove }: { position: LatLng; onMove: (p: LatLn
 export default function ConfigScreen() {
   const location = useGeolocation();
   const { hidden } = useTioStore();
+  const mapStyle = useMapStyle();
   const [map, setMap] = useState<LeafletMap | null>(null);
   const [draft, setDraft] = useState<LatLng | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -125,7 +129,9 @@ export default function ConfigScreen() {
       </BaseMap>
 
       <div className="overlay overlay--top">
-        <TopBar title="Amaga el tió" />
+        <TopBar title="Amaga el tió">
+          <MapStyleToggle />
+        </TopBar>
         <PlaceSearch onPick={placeAt} />
         <div className="chip chip--hint">
           {draft ? 'Arrossega el marcador fins al lloc exacte 📍' : 'Toca el mapa on has amagat el tió 🗺️'}
@@ -182,6 +188,7 @@ export default function ConfigScreen() {
             🔗 Comparteix l’enllaç
           </button>
         )}
+        <p className="map-credits" dangerouslySetInnerHTML={{ __html: MAP_CREDITS[mapStyle] }} />
       </section>
       <Toast message={message} />
     </div>

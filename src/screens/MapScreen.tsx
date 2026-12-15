@@ -2,6 +2,7 @@ import type { Map as LeafletMap } from 'leaflet';
 import { useEffect, useRef, useState } from 'react';
 import { Toast, useCelebration } from '../components/Celebration';
 import { LocationBanner } from '../components/LocationBanner';
+import { MapStyleToggle } from '../components/MapStyleToggle';
 import { TioCard } from '../components/TioCard';
 import { TopBar } from '../components/TopBar';
 import { BARCELONA, type LatLng } from '../domain/geo';
@@ -56,7 +57,9 @@ export default function MapScreen() {
       </BaseMap>
 
       <div className="overlay overlay--top">
-        <TopBar title="Mapa" />
+        <TopBar title="Mapa">
+          <MapStyleToggle />
+        </TopBar>
         <LocationBanner location={location} />
         {!world && <div className="chip">Despertant els tiós… 🪵</div>}
       </div>

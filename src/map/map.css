@@ -255,6 +255,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.leaflet-tile-pane {
+.street-tiles {
   filter: saturate(0.7) sepia(0.12) brightness(1.04) contrast(0.95);
 }

@@ -4,8 +4,10 @@ import type { Map as LeafletMap } from 'leaflet';
 import { useEffect, type ReactNode, type Ref } from 'react';
 import { MapContainer, TileLayer, useMap } from 'react-leaflet';
 import type { LatLng } from '../domain/geo';
-import { TILE_LAYER } from '../domain/map';
+import { MAX_ZOOM, TILE_LAYER, WORLD_SATELLITE_LAYER } from '../domain/map';
+import { useMapStyle } from '../hooks/useMapStyle';
 import { readHash, replaceHash } from '../hooks/useRoute';
+import { SpainAerialLayer } from './SpainAerialLayer';
 
 function ViewInUrl() {
   const map = useMap();
@@ -25,9 +27,23 @@ function ViewInUrl() {
   return null;
 }
 
+function StreetTiles() {
+  return <TileLayer {...TILE_LAYER} className="street-tiles" />;
+}
+
+function SatelliteTiles() {
+  return (
+    <>
+      <TileLayer {...WORLD_SATELLITE_LAYER} />
+      <SpainAerialLayer />
+    </>
+  );
+}
+
 type Props = { center: LatLng; zoom: number; mapRef: Ref<LeafletMap>; children?: ReactNode };
 
 export function BaseMap({ center, zoom, mapRef, children }: Props) {
+  const style = useMapStyle();
   return (
     <MapContainer
       ref={mapRef}
@@ -35,18 +51,12 @@ export function BaseMap({ center, zoom, mapRef, children }: Props) {
       center={[center.lat, center.lng]}
       zoom={zoom}
       minZoom={3}
-      maxZoom={19}
+      maxZoom={MAX_ZOOM}
       zoomControl={false}
       worldCopyJump
       attributionControl
     >
-      <TileLayer
-        url={TILE_LAYER.url}
-        attribution={TILE_LAYER.attribution}
-        subdomains={TILE_LAYER.subdomains}
-        maxZoom={TILE_LAYER.maxZoom}
-        detectRetina={false}
-      />
+      {style === 'satellite' ? <SatelliteTiles /> : <StreetTiles />}
       <ViewInUrl />
       {children}
     </MapContainer>
